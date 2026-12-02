@@ -501,9 +501,21 @@ public sealed partial class MainWindow : Window
         window.Activate();
     }
 
-    private async Task CheckForUpdatesAsync()
+    /// <summary>
+    /// 更新トーストからメイン ウィンドウを開いたとき、1 日 1 回の制限を無視して
+    /// バナー表示を試みる。設定が OFF の場合は UpdateService 側で何もしない。
+    /// </summary>
+    public void ForceCheckForUpdates()
     {
-        var release = await _updateService.CheckForUpdateAsync();
+        if (!_closed)
+        {
+            _ = CheckForUpdatesAsync(ignoreThrottle: true);
+        }
+    }
+
+    private async Task CheckForUpdatesAsync(bool ignoreThrottle = false)
+    {
+        var release = await _updateService.CheckForUpdateAsync(ignoreThrottle: ignoreThrottle);
         if (release is null || _closed)
         {
             return;

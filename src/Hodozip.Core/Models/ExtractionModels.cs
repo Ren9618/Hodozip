@@ -213,6 +213,12 @@ public sealed class ExtractionResult
 
     public int SkippedFileCount { get; init; }
 
+    /// <summary>
+    /// 解凍の結果、展開先フォルダ直下に単一のファイルだけが置かれた場合の
+    /// そのファイルのフル パス。フォルダを作った場合や複数アイテムの場合は null。
+    /// </summary>
+    public string? SingleTopLevelFilePath { get; init; }
+
     /// <summary>一括解凍の対象アーカイブ数。単一解凍では 1。</summary>
     public int ArchiveCount { get; init; } = 1;
 

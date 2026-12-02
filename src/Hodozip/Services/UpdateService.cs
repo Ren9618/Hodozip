@@ -18,8 +18,12 @@ internal sealed class UpdateService
     /// <summary>
     /// 設定に従って最新リリースを確認する。1 日 1 回を超える確認は行わない。
     /// ネットワークや API の失敗はすべて握りつぶして null を返す。
+    /// <paramref name="ignoreThrottle"/> はトーストからの再確認用で、
+    /// 1 日 1 回の制限だけを解除する（設定が OFF なら確認しない）。
     /// </summary>
-    public async Task<UpdateRelease?> CheckForUpdateAsync(CancellationToken cancellationToken = default)
+    public async Task<UpdateRelease?> CheckForUpdateAsync(
+        CancellationToken cancellationToken = default,
+        bool ignoreThrottle = false)
     {
         if (!AppInfo.SupportsAutoUpdate)
         {
@@ -28,7 +32,14 @@ internal sealed class UpdateService
 
         var settings = SettingsService.Load();
         var now = DateTimeOffset.UtcNow;
-        if (!UpdatePolicy.ShouldCheck(
+        if (ignoreThrottle)
+        {
+            if (!settings.CheckForUpdatesOnStartup)
+            {
+                return null;
+            }
+        }
+        else if (!UpdatePolicy.ShouldCheck(
                 settings.CheckForUpdatesOnStartup,
                 settings.LastUpdateCheckUtc,
                 now))
@@ -44,7 +55,7 @@ internal sealed class UpdateService
         {
             var client = new UpdateCheckClient(
                 SharedHttpClient,
-                new Uri(AppInfo.LatestReleaseApiUrl));
+                GetLatestReleaseUri());
             var release = await client
                 .CheckForUpdateAsync(AppInfo.Version, cancellationToken)
                 .ConfigureAwait(false);
@@ -73,6 +84,23 @@ internal sealed class UpdateService
         var settings = SettingsService.Load();
         settings.SkippedUpdateVersion = release.Version.ToString();
         SettingsService.Save(settings);
+    }
+
+    /// <summary>
+    /// E2E 用に、ループバック アドレスへ更新 API を差し替えられるようにする。
+    /// 本番の GitHub API 以外へは接続しない。
+    /// </summary>
+    private static Uri GetLatestReleaseUri()
+    {
+        var overrideUrl = Environment.GetEnvironmentVariable("HODOZIP_UPDATE_API_URL");
+        if (!string.IsNullOrWhiteSpace(overrideUrl)
+            && Uri.TryCreate(overrideUrl, UriKind.Absolute, out var uri)
+            && uri.IsLoopback)
+        {
+            return uri;
+        }
+
+        return new Uri(AppInfo.LatestReleaseApiUrl);
     }
 
     /// <summary>

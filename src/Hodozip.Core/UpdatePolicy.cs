@@ -38,4 +38,23 @@ public static class UpdatePolicy
             && ReleaseVersion.TryParse(skippedVersion, out var skipped)
             && skipped.CompareTo(release) >= 0;
     }
+
+    /// <summary>
+    /// 更新通知トーストを表示すべきか。同じバージョンについては 1 日 1 回までとし、
+    /// 別のバージョンが見つかった場合は同じ日でも表示する。
+    /// </summary>
+    public static bool ShouldShowUpdateToast(
+        ReleaseVersion release,
+        DateOnly today,
+        DateOnly? lastToastDate,
+        string? lastToastVersion)
+    {
+        if (lastToastDate is null || lastToastDate.Value != today)
+        {
+            return true;
+        }
+
+        return !ReleaseVersion.TryParse(lastToastVersion, out var shown)
+            || shown.CompareTo(release) != 0;
+    }
 }

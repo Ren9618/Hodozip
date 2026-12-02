@@ -34,6 +34,7 @@ public sealed partial class ProgressWindow : Window
     private CompressionProgress? _latestCompressionProgress;
     private OverwriteDecision? _applyToAllDecision;
     private string? _destinationPath;
+    private string? _singleTopLevelFilePath;
     private bool _started;
     private bool _completed;
     private bool _closed;
@@ -511,6 +512,11 @@ public sealed partial class ProgressWindow : Window
     private void ShowResult(ExtractionResult result)
     {
         SetDestination(result.DestinationPath);
+        _singleTopLevelFilePath = result.Success
+            && !string.IsNullOrWhiteSpace(result.SingleTopLevelFilePath)
+            && File.Exists(result.SingleTopLevelFilePath)
+                ? result.SingleTopLevelFilePath
+                : null;
 
         ResetProgressBars(result.Success);
         PercentText.Text = result.Success ? "100%" : "—";
@@ -574,7 +580,14 @@ public sealed partial class ProgressWindow : Window
         {
             try
             {
-                UiHelpers.OpenFolder(result.DestinationPath);
+                if (_singleTopLevelFilePath is not null)
+                {
+                    UiHelpers.OpenFolderAndSelect(result.DestinationPath, _singleTopLevelFilePath);
+                }
+                else
+                {
+                    UiHelpers.OpenFolder(result.DestinationPath);
+                }
             }
             catch
             {
@@ -1108,7 +1121,16 @@ public sealed partial class ProgressWindow : Window
 
     private void OpenFolderButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_destinationPath is not null)
+        if (_destinationPath is null)
+        {
+            return;
+        }
+
+        if (_singleTopLevelFilePath is not null)
+        {
+            UiHelpers.OpenFolderAndSelect(_destinationPath, _singleTopLevelFilePath);
+        }
+        else
         {
             UiHelpers.OpenFolder(_destinationPath);
         }

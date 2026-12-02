@@ -100,6 +100,12 @@ public sealed class AppSettings
     /// <summary>ユーザーが「このバージョンをスキップ」した更新。</summary>
     public string? SkippedUpdateVersion { get; set; }
 
+    /// <summary>更新通知トーストを最後に出した日付（ローカル日付）。</summary>
+    public DateOnly? LastUpdateToastDate { get; set; }
+
+    /// <summary>更新通知トーストを最後に出したバージョン。</summary>
+    public string? LastUpdateToastVersion { get; set; }
+
     /// <summary>前回の圧縮先フォルダー。</summary>
     public string? LastCompressionDirectory { get; set; }
 }

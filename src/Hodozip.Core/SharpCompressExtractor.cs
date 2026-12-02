@@ -719,15 +719,108 @@ public sealed partial class SharpCompressExtractor : IArchiveExtractor
 
         progress?.Report(new ExtractionProgress(processedBytes, totalBytes, string.Empty, 0, 0, plan.OutputRoot));
 
+        var success = !issues.Any(x => x.Severity == ExtractionIssueSeverity.Error);
         return new ExtractionResult
         {
-            Success = !issues.Any(x => x.Severity == ExtractionIssueSeverity.Error),
+            Success = success,
             Cancelled = false,
             DestinationPath = plan.OutputRoot,
             ExtractedFileCount = extractedFiles,
             SkippedFileCount = skippedFiles,
+            SingleTopLevelFilePath = GetSingleTopLevelFilePath(
+                plan,
+                workItems,
+                success,
+                extractedFiles,
+                skippedFiles),
             Issues = issues,
         };
+    }
+
+    /// <summary>
+    /// 展開先直下に単一のファイルだけが出力された場合、そのファイルのパスを返す。
+    /// Hodozip がフォルダを作った場合（単一トップ フォルダやアーカイブ名フォルダ）は
+    /// フォルダ自体を開く従来の動作を保つため null を返す。
+    /// </summary>
+    private static string? GetSingleTopLevelFilePath(
+        DestinationPlan plan,
+        IReadOnlyList<EntryWork> workItems,
+        bool success,
+        int extractedFiles,
+        int skippedFiles)
+    {
+        if (!success || plan.CreateOutputRoot || extractedFiles + skippedFiles == 0)
+        {
+            return null;
+        }
+
+        string? topLevelName = null;
+        foreach (var work in workItems)
+        {
+            var separator = work.RelativePath.IndexOf('\\');
+            var segment = separator < 0 ? work.RelativePath : work.RelativePath[..separator];
+            if (segment.Length == 0)
+            {
+                continue;
+            }
+
+            if (topLevelName is null)
+            {
+                topLevelName = segment;
+            }
+            else if (!string.Equals(topLevelName, segment, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+        }
+
+        if (topLevelName is null)
+        {
+            return null;
+        }
+
+        EntryWork? topLevelFile = null;
+        foreach (var work in workItems)
+        {
+            if (work.IsDirectory || work.IsSymbolicLink)
+            {
+                continue;
+            }
+
+            if (!string.Equals(work.RelativePath, topLevelName, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (topLevelFile is not null)
+            {
+                // 同じ出力先を指すファイル エントリが複数ある場合は単一アイテムとみなさない。
+                return null;
+            }
+
+            topLevelFile = work;
+        }
+
+        if (topLevelFile is null)
+        {
+            return null;
+        }
+
+        var mappedPath = plan.MapPath(topLevelFile.RelativePath);
+        if (string.IsNullOrEmpty(mappedPath))
+        {
+            return null;
+        }
+
+        try
+        {
+            var path = Path.GetFullPath(Path.Combine(plan.OutputRoot, mappedPath));
+            return LongPath.FileExists(path) ? path : null;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -1007,13 +1100,20 @@ public sealed partial class SharpCompressExtractor : IArchiveExtractor
         if (prepared.Count == 0)
         {
             counters.Report(progress, new ExtractionProgress(0, totalBytes, string.Empty, 0, 0, plan.OutputRoot));
+            var success = !issues.Any(x => x.Severity == ExtractionIssueSeverity.Error);
             return new ExtractionResult
             {
-                Success = !issues.Any(x => x.Severity == ExtractionIssueSeverity.Error),
+                Success = success,
                 Cancelled = false,
                 DestinationPath = plan.OutputRoot,
                 ExtractedFileCount = counters.ExtractedFiles,
                 SkippedFileCount = counters.SkippedFiles,
+                SingleTopLevelFilePath = GetSingleTopLevelFilePath(
+                    plan,
+                    workItems,
+                    success,
+                    counters.ExtractedFiles,
+                    counters.SkippedFiles),
                 Issues = issues,
             };
         }
@@ -1133,6 +1233,12 @@ public sealed partial class SharpCompressExtractor : IArchiveExtractor
             DestinationPath = plan.OutputRoot,
             ExtractedFileCount = counters.ExtractedFiles,
             SkippedFileCount = counters.SkippedFiles,
+            SingleTopLevelFilePath = GetSingleTopLevelFilePath(
+                plan,
+                workItems,
+                !issues.Any(x => x.Severity == ExtractionIssueSeverity.Error),
+                counters.ExtractedFiles,
+                counters.SkippedFiles),
             Issues = issues,
         };
     }
@@ -1320,6 +1426,7 @@ public sealed partial class SharpCompressExtractor : IArchiveExtractor
                     DestinationPath = baseDirectory,
                     ExtractedFileCount = 0,
                     SkippedFileCount = skippedFiles,
+                    SingleTopLevelFilePath = targetPath,
                     Issues = issues,
                 };
             }
@@ -1402,6 +1509,7 @@ public sealed partial class SharpCompressExtractor : IArchiveExtractor
                 DestinationPath = baseDirectory,
                 ExtractedFileCount = 1,
                 SkippedFileCount = skippedFiles,
+                SingleTopLevelFilePath = writePath,
                 Issues = issues,
             };
         }

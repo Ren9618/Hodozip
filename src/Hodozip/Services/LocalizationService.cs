@@ -227,6 +227,8 @@ internal static class Loc
     public static string Main_UpdateDownloading(int percent) => F("Main_UpdateDownloading", percent);
     public static string Main_UpdateFailedTitle => T("Main_UpdateFailedTitle");
     public static string Main_UpdatePortableMessage => T("Main_UpdatePortableMessage");
+    public static string UpdateToast_Title => T("UpdateToast_Title");
+    public static string UpdateToast_Message(string version) => F("UpdateToast_Message", version);
     public static string Main_CompressionCompletedTitle => T("Main_CompressionCompletedTitle");
     public static string Main_CompressionCancelledTitle => T("Main_CompressionCancelledTitle");
     public static string Main_CompressionFailedTitle => T("Main_CompressionFailedTitle");

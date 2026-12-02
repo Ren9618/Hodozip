@@ -6,12 +6,21 @@ namespace Hodozip;
 
 public partial class App : Application
 {
-    private Window? _window;
+    private readonly List<Window> _openWindows = new();
+    private MainWindow? _mainWindow;
+    private Microsoft.UI.Dispatching.DispatcherQueue? _dispatcherQueue;
+    private Task? _updateCheckTask;
+    private bool _pendingUpdateActivation;
 
     public App()
     {
         LocalizationService.Initialize(SettingsService.Load().Language);
         InitializeComponent();
+
+        NotificationService.UpdateNotificationActivated += OnUpdateNotificationActivated;
+        // 通知がクリックされたときにアプリが起動していなくてもイベントを受け取れるよう、
+        // 起動直後に登録する。
+        NotificationService.Initialize();
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
@@ -33,30 +42,144 @@ public partial class App : Application
             if (launchRequest.ArchivePaths.Count == 1)
             {
                 // 関連付けやダブルクリックから起動された場合: すぐに解凍を開始する。
+                StartUpdateCheckForToast();
                 var progressWindow = new ProgressWindow(
                     launchRequest.ArchivePaths[0],
                     isCommandLine: true,
                     launchRequest.DestinationMode);
-                _window = progressWindow;
-                progressWindow.Closed += (_, _) => Exit();
+                TrackWindow(progressWindow);
                 progressWindow.Activate();
                 return;
             }
 
             // エクスプローラーで複数選択された場合: メイン ウィンドウを開き、
             // 解凍先ダイアログを表示してからまとめて解凍する。
-            var batchWindow = new MainWindow();
-            _window = batchWindow;
-            batchWindow.Closed += (_, _) => Exit();
+            var batchWindow = CreateMainWindow();
             batchWindow.Activate();
             _ = batchWindow.BeginBatchExtractionFromCommandLineAsync(launchRequest.ArchivePaths);
             return;
         }
 
-        var mainWindow = new MainWindow();
-        _window = mainWindow;
-        mainWindow.Closed += (_, _) => Exit();
+        var mainWindow = _mainWindow ?? CreateMainWindow();
         mainWindow.Activate();
+
+        if (_pendingUpdateActivation)
+        {
+            OpenMainWindowForUpdate();
+        }
+    }
+
+    private void TrackWindow(Window window)
+    {
+        _dispatcherQueue ??= window.DispatcherQueue;
+        _openWindows.Add(window);
+        window.Closed += (_, _) =>
+        {
+            _openWindows.Remove(window);
+            if (ReferenceEquals(_mainWindow, window))
+            {
+                _mainWindow = null;
+            }
+
+            // 更新トーストからメイン ウィンドウを開いた場合など、複数の
+            // トップレベル ウィンドウがある間はプロセスを終了しない。
+            if (_openWindows.Count == 0)
+            {
+                Exit();
+            }
+        };
+    }
+
+    private MainWindow CreateMainWindow()
+    {
+        var mainWindow = new MainWindow();
+        _mainWindow = mainWindow;
+        TrackWindow(mainWindow);
+        return mainWindow;
+    }
+
+    private void StartUpdateCheckForToast()
+    {
+        _updateCheckTask ??= CheckForUpdateForToastAsync();
+    }
+
+    private async Task CheckForUpdateForToastAsync()
+    {
+        try
+        {
+            var release = await new UpdateService().CheckForUpdateAsync().ConfigureAwait(false);
+            if (release is null)
+            {
+                return;
+            }
+
+            var today = DateOnly.FromDateTime(DateTime.Now);
+            var settings = SettingsService.Load();
+            if (!UpdatePolicy.ShouldShowUpdateToast(
+                    release.Version,
+                    today,
+                    settings.LastUpdateToastDate,
+                    settings.LastUpdateToastVersion))
+            {
+                return;
+            }
+
+            // 表示前に記録し、トーストの表示に失敗しても同じ日に繰り返さない。
+            settings.LastUpdateToastDate = today;
+            settings.LastUpdateToastVersion = release.Version.ToString();
+            SettingsService.Save(settings);
+
+            NotificationService.ShowUpdateToast(
+                Loc.UpdateToast_Title,
+                Loc.UpdateToast_Message(release.Version.ToString()));
+        }
+        catch
+        {
+            // 更新確認の失敗で解凍・圧縮を止めない。
+        }
+    }
+
+    private async Task WaitForUpdateCheckAsync()
+    {
+        var task = _updateCheckTask;
+        if (task is null)
+        {
+            return;
+        }
+
+        try
+        {
+            // ヘッドレス圧縮が終わった直後にプロセスを終了すると確認が
+            // 中断されるため、短時間だけ完了を待つ。
+            await Task.WhenAny(task, Task.Delay(TimeSpan.FromSeconds(2))).ConfigureAwait(true);
+        }
+        catch
+        {
+            // 待機中の失敗は無視する。
+        }
+    }
+
+    private void OnUpdateNotificationActivated()
+    {
+        var dispatcher = _dispatcherQueue;
+        if (dispatcher is null)
+        {
+            _pendingUpdateActivation = true;
+            return;
+        }
+
+        if (!dispatcher.TryEnqueue(OpenMainWindowForUpdate))
+        {
+            _pendingUpdateActivation = true;
+        }
+    }
+
+    private void OpenMainWindowForUpdate()
+    {
+        _pendingUpdateActivation = false;
+        var mainWindow = _mainWindow ?? CreateMainWindow();
+        mainWindow.Activate();
+        mainWindow.ForceCheckForUpdates();
     }
 
     /// <summary>
@@ -262,6 +385,7 @@ public partial class App : Application
 
         if (normalizedOutput is null)
         {
+            StartUpdateCheckForToast();
             ShowCompressionOptionsWindow(sources);
             return true;
         }
@@ -274,6 +398,7 @@ public partial class App : Application
             return true;
         }
 
+        StartUpdateCheckForToast();
         RunHeadlessCompression(new CompressionCommand(sources, normalizedOutput, options));
         return true;
     }
@@ -309,21 +434,12 @@ public partial class App : Application
     private void ShowCompressionOptionsWindow(IReadOnlyList<string> sources)
     {
         var optionsWindow = new CompressionOptionsWindow(sources);
-        _window = optionsWindow;
-        ProgressWindow? progressWindow = null;
+        TrackWindow(optionsWindow);
         optionsWindow.CompressionRequested += (_, request) =>
         {
-            progressWindow = new ProgressWindow(request, isCommandLine: true);
-            _window = progressWindow;
-            progressWindow.Closed += (_, _) => Exit();
+            var progressWindow = new ProgressWindow(request, isCommandLine: true);
+            TrackWindow(progressWindow);
             progressWindow.Activate();
-        };
-        optionsWindow.Closed += (_, _) =>
-        {
-            if (progressWindow is null)
-            {
-                Exit();
-            }
         };
         optionsWindow.Activate();
     }
@@ -332,7 +448,7 @@ public partial class App : Application
     {
         // WinUI のメッセージ ループを維持するための非表示ウィンドウ。
         var sentinel = new Window();
-        _window = sentinel;
+        TrackWindow(sentinel);
 
         var compressor = new SharpCompressCompressor();
         try
@@ -369,7 +485,18 @@ public partial class App : Application
         }
         finally
         {
-            Exit();
+            await WaitForUpdateCheckAsync();
+
+            if (_mainWindow is null)
+            {
+                Exit();
+            }
+            else
+            {
+                // トーストからメイン ウィンドウを開いている場合は、
+                // 圧縮完了後もそのウィンドウを残す。
+                sentinel.Close();
+            }
         }
     }
 

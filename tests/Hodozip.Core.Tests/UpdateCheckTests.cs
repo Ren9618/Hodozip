@@ -124,6 +124,22 @@ public sealed class UpdateCheckTests : IDisposable
     }
 
     [Fact]
+    public void ShouldShowUpdateToast_OncePerVersionPerDay()
+    {
+        var today = new DateOnly(2026, 12, 3);
+        var yesterday = today.AddDays(-1);
+        var release = new ReleaseVersion(0, 8, 1);
+        var newer = new ReleaseVersion(0, 8, 2);
+
+        Assert.True(UpdatePolicy.ShouldShowUpdateToast(release, today, null, null));
+        Assert.True(UpdatePolicy.ShouldShowUpdateToast(release, today, yesterday, "0.8.1"));
+        Assert.False(UpdatePolicy.ShouldShowUpdateToast(release, today, today, "0.8.1"));
+        Assert.True(UpdatePolicy.ShouldShowUpdateToast(newer, today, today, "0.8.1"));
+        Assert.True(UpdatePolicy.ShouldShowUpdateToast(release, today, today, null));
+        Assert.True(UpdatePolicy.ShouldShowUpdateToast(release, today, today, "invalid"));
+    }
+
+    [Fact]
     public async Task DownloadSetup_ReturnsPathWhenDigestMatches()
     {
         var payload = Encoding.UTF8.GetBytes("Hodozip setup payload");

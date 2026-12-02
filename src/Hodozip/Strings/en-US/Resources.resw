@@ -254,6 +254,8 @@
   <data name="Main_UpdateDownloading" xml:space="preserve"><value>Downloading update… {0}%</value></data>
   <data name="Main_UpdateFailedTitle" xml:space="preserve"><value>Update failed</value></data>
   <data name="Main_UpdatePortableMessage" xml:space="preserve"><value>Update the zip version manually from the release page.</value></data>
+  <data name="UpdateToast_Title" xml:space="preserve"><value>A new version of Hodozip is available</value></data>
+  <data name="UpdateToast_Message" xml:space="preserve"><value>Hodozip {0} has been released. Click to open the update window.</value></data>
   <data name="Main_CompressionCompletedTitle" xml:space="preserve"><value>Compression completed</value></data>
   <data name="Main_CompressionCancelledTitle" xml:space="preserve"><value>Compression cancelled</value></data>
   <data name="Main_CompressionFailedTitle" xml:space="preserve"><value>Compression failed</value></data>

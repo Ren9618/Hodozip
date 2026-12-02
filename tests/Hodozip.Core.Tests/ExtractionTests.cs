@@ -44,6 +44,9 @@ public sealed class ExtractionTests : IDisposable
         Assert.Equal(1, result.ExtractedFileCount);
         Assert.Equal(Path.GetFullPath(destination), Path.GetFullPath(result.DestinationPath));
         Assert.Equal("hello", await File.ReadAllTextAsync(Path.Combine(destination, "hello.txt")));
+        Assert.Equal(
+            Path.GetFullPath(Path.Combine(destination, "hello.txt")),
+            Path.GetFullPath(result.SingleTopLevelFilePath!));
         Assert.False(Directory.Exists(Path.Combine(destination, "single")));
     }
 
@@ -65,6 +68,7 @@ public sealed class ExtractionTests : IDisposable
         Assert.Equal(Path.Combine(destination, "Top"), result.DestinationPath);
         Assert.Equal("A", await File.ReadAllTextAsync(Path.Combine(destination, "Top", "a.txt")));
         Assert.Equal("B", await File.ReadAllTextAsync(Path.Combine(destination, "Top", "sub", "b.txt")));
+        Assert.Null(result.SingleTopLevelFilePath);
         Assert.True(Directory.Exists(Path.Combine(destination, "Top", "empty")));
         Assert.False(Directory.Exists(Path.Combine(destination, "folder", "Top")));
         Assert.False(Directory.Exists(Path.Combine(destination, "folder")));
@@ -87,6 +91,7 @@ public sealed class ExtractionTests : IDisposable
         Assert.Equal(Path.Combine(destination, "Scattered"), result.DestinationPath);
         Assert.Equal("A", await File.ReadAllTextAsync(Path.Combine(destination, "Scattered", "a.txt")));
         Assert.Equal("B", await File.ReadAllTextAsync(Path.Combine(destination, "Scattered", "b.txt")));
+        Assert.Null(result.SingleTopLevelFilePath);
     }
 
     [Fact]
@@ -105,6 +110,7 @@ public sealed class ExtractionTests : IDisposable
         Assert.True(result.Success);
         Assert.Equal(Path.Combine(destination, "single"), result.DestinationPath);
         Assert.Equal("hello", await File.ReadAllTextAsync(Path.Combine(destination, "single", "hello.txt")));
+        Assert.Null(result.SingleTopLevelFilePath);
         Assert.False(File.Exists(Path.Combine(destination, "hello.txt")));
     }
 

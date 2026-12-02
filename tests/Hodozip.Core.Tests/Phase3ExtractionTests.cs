@@ -101,6 +101,9 @@ public sealed class Phase3ExtractionTests : IDisposable
         Assert.True(result.Success, Describe(result));
         Assert.Equal(1, result.ExtractedFileCount);
         Assert.Equal("hello world", await File.ReadAllTextAsync(Path.Combine(destination, expectedName)));
+        Assert.Equal(
+            Path.GetFullPath(Path.Combine(destination, expectedName)),
+            Path.GetFullPath(result.SingleTopLevelFilePath!));
     }
 
     [Fact]
