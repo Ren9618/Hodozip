@@ -25,6 +25,19 @@ public enum ZipNameEncoding
     ShiftJis,
 }
 
+/// <summary>ZIP 作成時に高速経路を使ったかどうか。</summary>
+public enum CompressionFastPathStatus
+{
+    /// <summary>パスワード付き ZIP、7z、Store、または対象ファイルなし。</summary>
+    NotApplicable,
+
+    /// <summary>高速経路で作成した。</summary>
+    Used,
+
+    /// <summary>高速経路が失敗し、従来経路で作り直した。</summary>
+    FellBack,
+}
+
 /// <summary>圧縮の進捗。</summary>
 public sealed record CompressionProgress(
     long ProcessedBytes,
@@ -106,6 +119,12 @@ public sealed class CompressionResult
 
     /// <summary>7z にパスワードが指定されたため無視された場合 true。</summary>
     public bool PasswordIgnored { get; init; }
+
+    /// <summary>ZIP 作成時に高速経路を使ったかどうか。</summary>
+    public CompressionFastPathStatus FastPathStatus { get; init; }
+
+    /// <summary>高速経路が失敗して従来経路へ戻った場合の理由。</summary>
+    public string? FastPathFallbackReason { get; init; }
 }
 
 /// <summary>圧縮エンジンの抽象。</summary>

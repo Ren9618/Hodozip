@@ -73,6 +73,8 @@ public sealed class SharpCompressCompressor : IArchiveCompressor
         var totalBytes = entries.Where(x => !x.IsDirectory).Sum(x => x.Length);
         var fileCount = entries.Count(x => !x.IsDirectory);
         var directoryCount = entries.Count(x => x.IsDirectory);
+        var fastPathStatus = CompressionFastPathStatus.NotApplicable;
+        string? fastPathFallbackReason = null;
 
         try
         {
@@ -99,9 +101,57 @@ public sealed class SharpCompressCompressor : IArchiveCompressor
                     {
                         WriteSevenZip(output, entries, request.Options, totalBytes, requestedOutput, cancellationToken);
                     }
+                    else if (password is null
+                        && request.Options.Level != ArchiveCompressionLevel.Store
+                        && ZipFastPath.TryCreatePlan(entries, out var fastPathPlan))
+                    {
+                        try
+                        {
+                            ZipFastPath.Write(
+                                output,
+                                entries,
+                                request.Options,
+                                fastPathPlan,
+                                totalBytes,
+                                requestedOutput,
+                                cancellationToken);
+                            fastPathStatus = CompressionFastPathStatus.Used;
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            throw;
+                        }
+                        catch (Exception ex)
+                        {
+                            fastPathStatus = CompressionFastPathStatus.FellBack;
+                            fastPathFallbackReason = $"{ex.GetType().Name}: {ex.Message}";
+                            Trace.TraceWarning(
+                                "ZIP 高速経路で失敗したため、従来経路で作り直します。 " +
+                                fastPathFallbackReason);
+
+                            output.Flush();
+                            output.SetLength(0);
+                            output.Position = 0;
+                            WriteZipLegacy(
+                                output,
+                                entries,
+                                request.Options,
+                                password,
+                                totalBytes,
+                                requestedOutput,
+                                cancellationToken);
+                        }
+                    }
                     else
                     {
-                        WriteZip(output, entries, request.Options, password, totalBytes, requestedOutput, cancellationToken);
+                        WriteZipLegacy(
+                            output,
+                            entries,
+                            request.Options,
+                            password,
+                            totalBytes,
+                            requestedOutput,
+                            cancellationToken);
                     }
                 }
 
@@ -125,6 +175,8 @@ public sealed class SharpCompressCompressor : IArchiveCompressor
                 SourceBytes = totalBytes,
                 OutputBytes = outputBytes,
                 PasswordIgnored = passwordIgnored,
+                FastPathStatus = fastPathStatus,
+                FastPathFallbackReason = fastPathFallbackReason,
             };
         }
         catch (OperationCanceledException)
@@ -138,6 +190,8 @@ public sealed class SharpCompressCompressor : IArchiveCompressor
                 DirectoryCount = directoryCount,
                 SourceBytes = totalBytes,
                 PasswordIgnored = passwordIgnored,
+                FastPathStatus = fastPathStatus,
+                FastPathFallbackReason = fastPathFallbackReason,
             };
         }
         catch (Exception ex)
@@ -150,12 +204,14 @@ public sealed class SharpCompressCompressor : IArchiveCompressor
                 fileCount,
                 directoryCount,
                 totalBytes,
-                passwordIgnored);
+                passwordIgnored,
+                fastPathStatus,
+                fastPathFallbackReason);
         }
     }
 
     /// <summary>
-    /// ZIP を書き出す。平文 ZIP と AES ZIP の両方を SharpZipLib で扱う。
+    /// 従来経路の ZIP 書き出し。平文 ZIP と AES ZIP の両方を SharpZipLib で扱う。
     ///
     /// SharpCompress 0.50.8 の ZipWriter はディレクトリ エントリのローカル
     /// ヘッダーに Deflate を、セントラル ディレクトリに Stored を書き込むため、
@@ -163,7 +219,7 @@ public sealed class SharpCompressCompressor : IArchiveCompressor
     /// 両方を一貫して書き、AES 暗号化にも対応しているため、ZIP はこちらで
     /// 生成する（7z は SharpCompress の SevenZipWriter を使う）。
     /// </summary>
-    private static void WriteZip(
+    internal static void WriteZipLegacy(
         Stream output,
         IReadOnlyList<CompressionEntry> entries,
         CompressionOptions options,
@@ -436,7 +492,9 @@ public sealed class SharpCompressCompressor : IArchiveCompressor
         int fileCount,
         int directoryCount,
         long sourceBytes,
-        bool passwordIgnored)
+        bool passwordIgnored,
+        CompressionFastPathStatus fastPathStatus = CompressionFastPathStatus.NotApplicable,
+        string? fastPathFallbackReason = null)
     {
         return new CompressionResult
         {
@@ -449,6 +507,8 @@ public sealed class SharpCompressCompressor : IArchiveCompressor
             ErrorMessage = message,
             ErrorMessageKey = messageKey,
             ErrorArguments = arguments,
+            FastPathStatus = fastPathStatus,
+            FastPathFallbackReason = fastPathFallbackReason,
         };
     }
 
