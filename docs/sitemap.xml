@@ -15,4 +15,18 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://ren9618.github.io/Hodozip/"/>
     <lastmod>2026-11-07</lastmod>
   </url>
+  <url>
+    <loc>https://ren9618.github.io/Hodozip/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://ren9618.github.io/Hodozip/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ren9618.github.io/Hodozip/en/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ren9618.github.io/Hodozip/privacy/"/>
+    <lastmod>2026-12-04</lastmod>
+  </url>
+  <url>
+    <loc>https://ren9618.github.io/Hodozip/en/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://ren9618.github.io/Hodozip/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ren9618.github.io/Hodozip/en/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ren9618.github.io/Hodozip/privacy/"/>
+    <lastmod>2026-12-04</lastmod>
+  </url>
 </urlset>
