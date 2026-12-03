@@ -475,6 +475,21 @@ pwsh -File packaging\build-msix.ps1 -InstallTrustedCertificate
 
 証明書を作り直す場合は `-RecreateCertificate` を指定します。Publisher（`CN=Ren9618`）と証明書の Subject が一致している必要があります。
 
+### Microsoft Store 提出用 MSIX
+
+Partner Center で割り当てられた Store の ID を使って提出用パッケージを作る場合は `-Store` を指定します。
+
+```powershell
+pwsh -File packaging\build-msix.ps1 -Store
+```
+
+- `artifacts\msix\Hodozip-0.8.1-store.msix`: 提出用の未署名 MSIX。Identity は `EB763167.Hodozip`、Publisher は `CN=4CAB5C97-9FC4-4906-865F-70173DA790F1`、PublisherDisplayName は `レイノワークス` になります。
+- `artifacts\msix\Hodozip-0.8.1-store-test-signed.msix`: ローカル インストール検証用に、Store の Publisher と一致する開発証明書で署名したコピー。提出には使いません。
+
+`-Store` を付けない既定のビルドは GitHub 配布用（`Ren9618.Hodozip` / `CN=Ren9618`）のままです。Store の Identity は `packaging\build-msix.ps1` に固定値として定義しているため、変更しないでください。
+
+Store 検証用の証明書を信頼するには `-Store -InstallTrustedCertificate` を管理者権限で実行します。開発ルート証明書が `LocalMachine\Root` と `LocalMachine\TrustedPeople` に登録されるため、検証後は削除してください。
+
 ### バージョン管理
 
 バージョンは `Directory.Build.props` の `HodozipVersion` で管理します。アプリの `AssemblyVersion` / `FileVersion` と MSIX の `PackageVersion`（`0.8.1` → `0.8.1.0`）はこの値から生成されます。
