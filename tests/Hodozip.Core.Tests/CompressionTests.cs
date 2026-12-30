@@ -257,6 +257,86 @@ public sealed class CompressionTests : IDisposable
         Assert.True(File.Exists(result.OutputPath));
     }
 
+    [Theory]
+    [InlineData(ArchiveCreationFormat.Zip)]
+    [InlineData(ArchiveCreationFormat.SevenZip)]
+    public async Task OutputAppearingDuringCompression_IsNeverReplaced(ArchiveCreationFormat format)
+    {
+        var source = Path.Combine(_root, "source.txt");
+        await File.WriteAllTextAsync(source, "input");
+        var extension = CompressionDefaults.GetExtension(format);
+        var output = Path.Combine(_root, "archive" + extension);
+        var second = Path.Combine(_root, "archive (2)" + extension);
+        await File.WriteAllTextAsync(output, "first");
+        var options = new CompressionOptions
+        {
+            Format = format,
+            Overwrite = false,
+            Progress = new InlineProgress<CompressionProgress>(_ =>
+            {
+                if (!File.Exists(second))
+                {
+                    File.WriteAllText(second, "second");
+                }
+            }),
+        };
+
+        var result = await new SharpCompressCompressor().CompressAsync(
+            new CompressionRequest([source], output, options));
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Equal("first", await File.ReadAllTextAsync(output));
+        Assert.Equal("second", await File.ReadAllTextAsync(second));
+        Assert.Equal(Path.Combine(_root, "archive (3)" + extension), result.OutputPath);
+        Assert.True(File.Exists(result.OutputPath));
+        Assert.Empty(Directory.GetFiles(_root, "*.tmp-*"));
+    }
+
+    [Theory]
+    [InlineData(ArchiveCompressionLevel.Normal)]
+    [InlineData(ArchiveCompressionLevel.Store)]
+    public async Task MacZip_KeepsDistinctNamesAndSubtreesAfterNormalization(ArchiveCompressionLevel level)
+    {
+        const string composed = "caf\u00e9";
+        const string decomposed = "cafe\u0301";
+        var first = Path.Combine(_root, composed + ".txt");
+        var second = Path.Combine(_root, decomposed + ".txt");
+        await File.WriteAllTextAsync(first, "first");
+        await File.WriteAllTextAsync(second, "second");
+        var tree = Path.Combine(_root, "tree");
+        foreach (var name in new[] { composed, decomposed })
+        {
+            var directory = Directory.CreateDirectory(Path.Combine(tree, name));
+            await File.WriteAllTextAsync(Path.Combine(directory.FullName, "child.txt"), name);
+        }
+
+        var result = await new SharpCompressCompressor().CompressAsync(
+            new CompressionRequest([first, second, tree], Path.Combine(_root, "mac.zip"),
+                new CompressionOptions { Level = level, MacOsCompatible = true }));
+
+        Assert.True(result.Success, result.ErrorMessage);
+        using var zip = System.IO.Compression.ZipFile.OpenRead(result.OutputPath);
+        var names = zip.Entries.Select(x => x.FullName).ToList();
+        Assert.All(names, name => Assert.True(name.IsNormalized()));
+        Assert.Equal(names.Count, names.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Contains(composed + ".txt", names);
+        Assert.Contains(composed + " (2).txt", names);
+        Assert.Contains($"tree/{composed}/child.txt", names);
+        Assert.Contains($"tree/{composed} (2)/child.txt", names);
+        var contents = new List<string>();
+        foreach (var entry in zip.Entries.Where(x => x.Name.Length != 0))
+        {
+            using var reader = new StreamReader(entry.Open());
+            contents.Add(await reader.ReadToEndAsync());
+        }
+
+        Assert.Equal(4, contents.Count);
+        Assert.Contains("first", contents);
+        Assert.Contains("second", contents);
+        Assert.Contains(composed, contents);
+        Assert.Contains(decomposed, contents);
+    }
+
     [Fact]
     public void DefaultOutputPath_UsesItemName()
     {

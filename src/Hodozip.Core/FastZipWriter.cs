@@ -221,7 +221,6 @@ internal sealed class FastZipWriter
     private readonly FileStream _output;
     private readonly bool _utf8;
     private readonly Encoding _nameEncoding;
-    private readonly bool _macOsCompatible;
     private readonly ArchiveCompressionLevel _level;
     private readonly CompressionProgressReporter _reporter;
     private readonly long _spooledBytes;
@@ -240,7 +239,6 @@ internal sealed class FastZipWriter
         _nameEncoding = _utf8
             ? Encoding.UTF8
             : Encoding.GetEncoding(932);
-        _macOsCompatible = options.MacOsCompatible;
         _level = options.Level;
         _reporter = reporter;
         _spooledBytes = spooledBytes;
@@ -260,9 +258,7 @@ internal sealed class FastZipWriter
             cancellationToken.ThrowIfCancellationRequested();
 
             var entry = entries[index];
-            var entryPath = _macOsCompatible
-                ? entry.EntryPath.Normalize(NormalizationForm.FormC)
-                : entry.EntryPath;
+            var entryPath = entry.EntryPath;
             if (entry.IsDirectory)
             {
                 entryPath = entryPath.TrimEnd('/') + "/";

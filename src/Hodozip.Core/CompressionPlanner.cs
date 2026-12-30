@@ -97,7 +97,8 @@ internal static class CompressionPlanner
 {
     public static IReadOnlyList<CompressionEntry> Plan(
         IReadOnlyList<string> sourcePaths,
-        string outputPath)
+        string outputPath,
+        bool normalizeZipNames = false)
     {
         var roots = sourcePaths
             .Select(CompressionDefaults.TrimPath)
@@ -127,7 +128,7 @@ internal static class CompressionPlanner
                 var fileName = Path.GetFileName(root);
                 entries.Add(new CompressionEntry(
                     root,
-                    GetUniqueRootName(fileName, usedRootNames),
+                    GetUniqueName(fileName, usedRootNames),
                     info.Length,
                     info.LastWriteTime,
                     IsDirectory: false));
@@ -156,7 +157,7 @@ internal static class CompressionPlanner
                 rootName = "Hodozip";
             }
 
-            rootName = GetUniqueRootName(rootName, usedRootNames);
+            rootName = GetUniqueName(rootName, usedRootNames);
 
             entries.Add(new CompressionEntry(
                 root,
@@ -205,12 +206,45 @@ internal static class CompressionPlanner
             }
         }
 
-        return entries
-            .OrderBy(x => x.EntryPath, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var sorted = entries.OrderBy(x => x.EntryPath, StringComparer.OrdinalIgnoreCase).ToList();
+        if (normalizeZipNames)
+        {
+            NormalizeZipNames(sorted);
+        }
+
+        return sorted;
     }
 
-    private static string GetUniqueRootName(string name, HashSet<string> usedNames)
+    // 親を先に処理し、正規化で衝突したフォルダーの連番を子にも引き継ぐ。
+    // ファイルとフォルダーは同じ名前空間を共有する。
+    private static void NormalizeZipNames(List<CompressionEntry> entries)
+    {
+        var directories = new Dictionary<string, string>(StringComparer.Ordinal);
+        var namesByParent = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var entry = entries[i];
+            var separator = entry.EntryPath.LastIndexOf('/');
+            var parent = separator < 0 ? "" : entry.EntryPath[..separator];
+            var prefix = directories.TryGetValue(parent, out var mapped) ? mapped : parent.Normalize();
+            if (!namesByParent.TryGetValue(prefix, out var names))
+            {
+                names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                namesByParent.Add(prefix, names);
+            }
+
+            var name = GetUniqueName(entry.EntryPath[(separator + 1)..].Normalize(), names);
+            var path = prefix.Length == 0 ? name : prefix + "/" + name;
+            if (entry.IsDirectory)
+            {
+                directories.Add(entry.EntryPath, path);
+            }
+
+            entries[i] = entry with { EntryPath = path };
+        }
+    }
+
+    private static string GetUniqueName(string name, HashSet<string> usedNames)
     {
         if (string.IsNullOrWhiteSpace(name))
         {

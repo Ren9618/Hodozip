@@ -59,7 +59,10 @@ public sealed class SharpCompressCompressor : IArchiveCompressor
         IReadOnlyList<CompressionEntry> entries;
         try
         {
-            entries = CompressionPlanner.Plan(request.SourcePaths, requestedOutput);
+            entries = CompressionPlanner.Plan(
+                request.SourcePaths,
+                requestedOutput,
+                normalizeZipNames: format == ArchiveCreationFormat.Zip && request.Options.MacOsCompatible);
         }
         catch (FileNotFoundException ex)
         {
@@ -155,9 +158,22 @@ public sealed class SharpCompressCompressor : IArchiveCompressor
                     }
                 }
 
-                cancellationToken.ThrowIfCancellationRequested();
-
-                File.Move(temporaryPath, requestedOutput, overwrite: true);
+                // 圧縮中に別のジョブが同じ名前で完了することがある。移動時にも
+                // 上書き禁止を守り、衝突した場合は元の希望名から連番を選び直す。
+                while (true)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    try
+                    {
+                        File.Move(temporaryPath, requestedOutput, overwrite: request.Options.Overwrite);
+                        break;
+                    }
+                    catch (IOException) when (!request.Options.Overwrite &&
+                        (File.Exists(requestedOutput) || Directory.Exists(requestedOutput)))
+                    {
+                        requestedOutput = CompressionDefaults.GetUniqueOutputPath(outputPath);
+                    }
+                }
             }
             catch
             {
@@ -259,10 +275,7 @@ public sealed class SharpCompressCompressor : IArchiveCompressor
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            // macOS 互換では Finder が正しく表示できるよう NFC へ正規化する。
-            var entryPath = options.MacOsCompatible
-                ? entry.EntryPath.Normalize(System.Text.NormalizationForm.FormC)
-                : entry.EntryPath;
+            var entryPath = entry.EntryPath;
 
             if (entry.IsDirectory)
             {

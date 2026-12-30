@@ -7,7 +7,7 @@
 Hodozip（ホドジップ）は、往年の解凍ソフトの使い勝手を現代の実装で引き継ぐ、Windows 向けの無料・オープンソース解凍ソフトです。ZIP だけでなく 7z / RAR / MSI / TAR / GZ / BZ2 / XZ / ZST 系のアーカイブをドラッグ＆ドロップするだけで、解凍先フォルダを自動判定して展開します。
 
 - 製品名: Hodozip（由来: ほどく + ZIP）
-- バージョン: 0.8.1
+- バージョン: 0.8.2
 - ライセンス: MIT
 - 対応 OS: Windows 11（主対象）/ Windows 10 バージョン 19041 以降
 - 実装: C# / .NET 8 / WinUI 3（Windows App SDK）
@@ -17,10 +17,10 @@ Hodozip（ホドジップ）は、往年の解凍ソフトの使い勝手を現�
 
 [GitHub Releases](https://github.com/Ren9618/Hodozip/releases) から最新版をダウンロードできます。
 
-- 最新版: [Hodozip v0.8.1](https://github.com/Ren9618/Hodozip/releases/tag/v0.8.1)
-- `Hodozip-0.8.1-setup.exe`（インストーラー版・推奨）: 管理者権限不要で、ユーザーごとの `%LOCALAPPDATA%\Programs\Hodozip` にインストールします。スタートメニューのショートカットを作成し、インストール時に従来型右クリックメニューと「プログラムから開く」／「既定のアプリ」一覧への登録を選択できます。手順は [インストーラー版のインストール](#インストーラー版のインストール推奨) を参照してください。
-- `Hodozip-0.8.1-win-x64.zip`（unpackaged 版）: 解凍して `Hodozip.exe` を起動するだけで使えます。インストールは不要です。
-- `Hodozip-0.8.1.msix`（MSIX 版・実験的）: 対応アーカイブの関連付け候補と Windows 11 の右クリックメニューが登録されます。自己署名証明書を使うため、インストール前に証明書の登録が必要です。手順は [MSIX 版のインストール](#msix-版のインストール上級者向け実験的) を参照してください。
+- 最新版: [Hodozip v0.8.2](https://github.com/Ren9618/Hodozip/releases/tag/v0.8.2)
+- `Hodozip-0.8.2-setup.exe`（インストーラー版・推奨）: 管理者権限不要で、ユーザーごとの `%LOCALAPPDATA%\Programs\Hodozip` にインストールします。スタートメニューのショートカットを作成し、インストール時に従来型右クリックメニューと「プログラムから開く」／「既定のアプリ」一覧への登録を選択できます。手順は [インストーラー版のインストール](#インストーラー版のインストール推奨) を参照してください。
+- `Hodozip-0.8.2-win-x64.zip`（unpackaged 版）: 解凍して `Hodozip.exe` を起動するだけで使えます。インストールは不要です。
+- 実験的な MSIX 版は [v0.8.1](https://github.com/Ren9618/Hodozip/releases/tag/v0.8.1) で配布しています。v0.8.2 の修正を利用する場合は、インストーラー版または ZIP 版をお使いください。
 
 インストーラーと unpackaged 版の注意: 本バージョンは未署名のため、Windows SmartScreen の警告が表示される場合があります。「詳細情報」→「実行」で起動できます。
 
@@ -312,9 +312,9 @@ ZipCrypto / AES のパスワード付き ZIP と、パスワード付き 7z に�
 
 ## インストーラー版のインストール（推奨）
 
-`Hodozip-0.8.1-setup.exe` は Inno Setup で作成したインストーラーです。管理者権限は不要で、現在のユーザー向けにインストールします。
+`Hodozip-0.8.2-setup.exe` は Inno Setup で作成したインストーラーです。管理者権限は不要で、現在のユーザー向けにインストールします。
 
-1. `Hodozip-0.8.1-setup.exe` をダウンロードして実行します。未署名のため、Windows SmartScreen の警告が表示された場合は「詳細情報」→「実行」を選びます。
+1. `Hodozip-0.8.2-setup.exe` をダウンロードして実行します。未署名のため、Windows SmartScreen の警告が表示された場合は「詳細情報」→「実行」を選びます。
 2. インストール先は `%LOCALAPPDATA%\Programs\Hodozip` 固定です。インストール先の選択画面は表示されません。
 3. 「シェル統合」で以下の項目を選択できます（いずれも任意、新規インストールでは既定でチェック済み）。
    - **右クリックメニューを登録する（推奨）**: エクスプローラーの右クリックメニューに「Hodozip で解凍」「Hodozip でフォルダに解凍」「Hodozip で圧縮」を追加します（現在のユーザーのみ）。
@@ -422,7 +422,7 @@ Windows App SDK は self-contained で出力されるため、unpackaged 版の�
 pwsh -File packaging\build-msix.ps1
 New-Item -ItemType Directory -Path artifacts\release\Hodozip -Force | Out-Null
 Copy-Item -Path artifacts\msix\publish\* -Destination artifacts\release\Hodozip -Recurse -Force
-Compress-Archive -Path artifacts\release\Hodozip -DestinationPath Hodozip-0.8.1-win-x64.zip
+Compress-Archive -Path artifacts\release\Hodozip -DestinationPath Hodozip-0.8.2-win-x64.zip
 ```
 
 MSIX を作らずに zip 版だけ作る場合は、publish 後に C++ プロジェクトをビルドして DLL をコピーします。
@@ -431,7 +431,7 @@ MSIX を作らずに zip 版だけ作る場合は、publish 後に C++ プロジ
 dotnet publish src\Hodozip\Hodozip.csproj -c Release -p:Platform=x64 -r win-x64 --self-contained true -o publish\Hodozip
 msbuild src\Hodozip.ContextMenu\Hodozip.ContextMenu.vcxproj /p:Configuration=Release /p:Platform=x64
 Copy-Item src\Hodozip.ContextMenu\bin\x64\Release\Hodozip.ContextMenu.dll publish\Hodozip\
-Compress-Archive -Path publish\Hodozip -DestinationPath Hodozip-0.8.1-win-x64.zip
+Compress-Archive -Path publish\Hodozip -DestinationPath Hodozip-0.8.2-win-x64.zip
 ```
 
 zip のトップレベルには `Hodozip` フォルダが 1 つだけ入ります。
@@ -444,7 +444,7 @@ Inno Setup 6 がインストールされている状態で、以下を実行し�
 pwsh -File packaging\build-installer.ps1
 ```
 
-スクリプトは publish、COM DLL のビルド、インストーラー用アイコンの生成、Inno Setup のコンパイルをまとめて行います。出力は `artifacts\installer\Hodozip-0.8.1-setup.exe` と、その SHA256 ファイルです。
+スクリプトは publish、COM DLL のビルド、インストーラー用アイコンの生成、Inno Setup のコンパイルをまとめて行います。出力は `artifacts\installer\Hodozip-0.8.2-setup.exe` と、その SHA256 ファイルです。
 
 - `-SkipPublish` / `-SkipComBuild` を指定すると、既存の publish 出力や COM DLL を再利用できます。
 - `-InnoCompilerPath` で `ISCC.exe` の場所を明示できます（既定ではユーザー単位インストールの Inno Setup 6 を探します）。
@@ -462,7 +462,7 @@ pwsh -File packaging\build-msix.ps1
 2. `src\Hodozip.ContextMenu` の COM DLL を x64 Release でビルド
 3. publish 出力と COM DLL、生成したアセット画像を `artifacts\msix\staging` にステージング
 4. `packaging\Package.appxmanifest.template` から `AppxManifest.xml` を生成
-5. `makeappx.exe` で `artifacts\msix\Hodozip-0.8.1.msix` を作成
+5. `makeappx.exe` で `artifacts\msix\Hodozip-0.8.2.msix` を作成
 6. 自己署名証明書で `signtool.exe` 署名
 
 証明書は `artifacts\msix\certs\Hodozip-Test.pfx` に作成されます。PFX は秘密鍵を含むため、リポジトリや Release には含めません。
@@ -483,8 +483,8 @@ Partner Center で割り当てられた Store の ID を使って提出用パッ
 pwsh -File packaging\build-msix.ps1 -Store
 ```
 
-- `artifacts\msix\Hodozip-0.8.1-store.msix`: 提出用の未署名 MSIX。Identity は `EB763167.Hodozip`、Publisher は `CN=4CAB5C97-9FC4-4906-865F-70173DA790F1`、PublisherDisplayName は `レイノワークス` になります。
-- `artifacts\msix\Hodozip-0.8.1-store-test-signed.msix`: ローカル インストール検証用に、Store の Publisher と一致する開発証明書で署名したコピー。提出には使いません。
+- `artifacts\msix\Hodozip-0.8.2-store.msix`: 提出用の未署名 MSIX。Identity は `EB763167.Hodozip`、Publisher は `CN=4CAB5C97-9FC4-4906-865F-70173DA790F1`、PublisherDisplayName は `レイノワークス` になります。
+- `artifacts\msix\Hodozip-0.8.2-store-test-signed.msix`: ローカル インストール検証用に、Store の Publisher と一致する開発証明書で署名したコピー。提出には使いません。
 
 `-Store` を付けない既定のビルドは GitHub 配布用（`Ren9618.Hodozip` / `CN=Ren9618`）のままです。Store の Identity は `packaging\build-msix.ps1` に固定値として定義しているため、変更しないでください。
 
@@ -492,7 +492,7 @@ Store 検証用の証明書を信頼するには `-Store -InstallTrustedCertific
 
 ### バージョン管理
 
-バージョンは `Directory.Build.props` の `HodozipVersion` で管理します。アプリの `AssemblyVersion` / `FileVersion` と MSIX の `PackageVersion`（`0.8.1` → `0.8.1.0`）はこの値から生成されます。
+バージョンは `Directory.Build.props` の `HodozipVersion` で管理します。アプリの `AssemblyVersion` / `FileVersion` と MSIX の `PackageVersion`（`0.8.2` → `0.8.2.0`）はこの値から生成されます。
 
 ## テスト
 
@@ -570,14 +570,14 @@ MSIX の検証は、ビルドしたパッケージを実際にインストール
 certutil -addstore -f TrustedPeople artifacts\msix\certs\Hodozip-Test.cer
 
 # インストール
-Add-AppxPackage -Path artifacts\msix\Hodozip-0.8.1.msix
+Add-AppxPackage -Path artifacts\msix\Hodozip-0.8.2.msix
 
 # スタートメニューと関連付け候補の確認
 Get-StartApps | Where-Object { $_.Name -eq 'Hodozip' }
 Get-ItemProperty 'HKCU:\Software\Classes\.zip\OpenWithProgids'
 
 # アンインストール
-Remove-AppxPackage Ren9618.Hodozip_0.8.1.0_x64__ex19z75j0wj0g
+Remove-AppxPackage Ren9618.Hodozip_0.8.2.0_x64__ex19z75j0wj0g
 ```
 
 インストール後の自動 E2E も用意しています。設定ファイルを共有するため、2 つのスクリプトは同時に実行しないでください。
@@ -602,7 +602,7 @@ pwsh -File tests\e2e\run-contextmenu-e2e.ps1
 
 ```powershell
 # インストール（右クリックメニューと「プログラムから開く」を有効化）
-Start-Process artifacts\installer\Hodozip-0.8.1-setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS="contextmenu,associate"' -Wait
+Start-Process artifacts\installer\Hodozip-0.8.2-setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS="contextmenu,associate"' -Wait
 
 # 登録の確認
 Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\App Paths\Hodozip.exe'
